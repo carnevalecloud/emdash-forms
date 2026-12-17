@@ -1,0 +1,76 @@
+{
+  "name": "@carnevalecloud/emdash-forms",
+  "version": "0.1.0",
+  "description": "Self-contained form builder and submission management for EmDash CMS",
+  "main": "./dist/index.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepack": "npm run build",
+    "check": "npm run typecheck && npm test"
+  },
+  "keywords": [
+    "emdash",
+    "emdash-plugin",
+    "astro",
+    "forms",
+    "form-builder"
+  ],
+  "author": "Carnevale",
+  "license": "MIT",
+  "type": "module",
+  "devDependencies": {
+    "@cloudflare/kumo": "2.19.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "astro": "^6.4.8",
+    "emdash": "1.8.0",
+    "react": "^19.3.1",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/carnevalecloud/emdash-forms.git"
+  },
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    },
+    "./query": {
+      "types": "./dist/query.d.ts",
+      "import": "./dist/query.js"
+    },
+    "./admin": "./src/admin/index.tsx",
+    "./astro": "./src/astro/index.ts"
+  },
+  "files": [
+    "dist",
+    "src/admin",
+    "src/astro",
+    "src/core",
+    "src/query.ts",
+    "examples",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "peerDependencies": {
+    "emdash": "^1.8.0",
+    "astro": "^6.0.0",
+    "react": "^19.0.0",
+    "@cloudflare/kumo": "2.19.0"
+  }
+}

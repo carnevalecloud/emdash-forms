@@ -1,0 +1,25 @@
+---
+import { Form } from "@carnevalecloud/emdash-forms/astro";
+// Use this as an Astro SSR page. Set Astro's site URL in astro.config.mjs.
+export const prerender = false;
+---
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>Contact</title></head>
+  <body>
+    <main><h1>Contact us</h1><Form slug="contact" /></main>
+  </body>
+</html>
+<style is:global>
+  main { max-width: 42rem; margin: 3rem auto; padding: 0 1rem; font: 1rem/1.6 system-ui, sans-serif; }
+  .emdash-form-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .emdash-form-field { display: grid; gap: .25rem; }
+  .emdash-form-field[hidden] { display: none; }
+  .emdash-form-full { grid-column: 1 / -1; }
+  .emdash-form-field input:not([type=checkbox]):not([type=radio]), .emdash-form-field select, .emdash-form-field textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .6rem; border: 1px solid #999; border-radius: .3rem; }
+  .emdash-form-field fieldset { border: 0; padding: 0; display: grid; gap: .25rem; }
+  .emdash-form-field [data-field-error] { color: #b42318; font-size: .875rem; }
+  .emdash-form button { margin-top: 1rem; font: inherit; padding: .65rem 1.25rem; }
+  [data-form-status] { margin-top: .75rem; }
+  @media(max-width:36rem) { .emdash-form-fields { grid-template-columns:1fr; } }
+</style>

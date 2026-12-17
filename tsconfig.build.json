@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {"noEmit": false, "declaration": true, "outDir": "dist", "rootDir": "src"},
+  "include": ["src/index.ts", "src/core/**/*.ts", "src/query.ts", "src/server/**/*.ts"]
+}

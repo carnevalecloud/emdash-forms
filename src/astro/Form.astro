@@ -1,0 +1,101 @@
+---
+import type {PublicForm,Field} from "../core/model.js";
+import { getForm } from "../query.js";
+interface Props {slug?:string;definition?:PublicForm;origin?:string|URL;class?:string;showTitle?:boolean}
+const {slug,definition,origin,showTitle=false,class:className}=Astro.props;
+const siteOrigin=origin??Astro.site?.origin??(import.meta.env.DEV?Astro.url.origin:undefined);
+if(!definition&&(!slug||!siteOrigin))throw Error("Pass a form definition or a slug with a trusted site origin. Configure Astro's site URL in production.");
+const form=definition??await getForm(slug!,{origin:siteOrigin!});
+const unique="ef-"+crypto.randomUUID();
+const typeFor=(field:Field)=>field.type==="tel"?"tel":field.type;
+const required=(field:Field)=>field.required&&!field.showWhen;
+const autocomplete=(field:Field)=>field.type==="email"?"email":field.type==="tel"?"tel":undefined;
+---
+{form?<emdash-form>
+  <form action="/_emdash/api/plugins/emdash-forms/submit" method="post" class:list={["emdash-form",className]} data-emdash-form data-success={form.successMessage}>
+    {showTitle&&<h2>{form.title}</h2>}
+    {showTitle&&form.description&&<p>{form.description}</p>}
+    <input type="hidden" name="_form" value={form.slug}/>
+    <input type="hidden" name="_revision" value={form.revision}/>
+    <input type="hidden" name="_submission" value={crypto.randomUUID()}/>
+    <div class="emdash-form-trap" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);" aria-hidden="true"><label for={unique+"-website"}>Leave this field empty</label><input id={unique+"-website"} name="_website" type="text" tabindex="-1" autocomplete="off"/></div>
+    <div class="emdash-form-fields">
+      {form.fields.map(field=>{
+        const id=unique+"-"+field.id;
+        const help=field.help?id+"-help":undefined;
+        const error=id+"-error";
+        const ariaDescription=[help,error].filter(Boolean).join(" ");
+        return <div class:list={["emdash-form-field",field.width==="half"?"emdash-form-half":"emdash-form-full"]} data-field-id={field.id} data-required={field.required?"true":"false"} data-condition-field={field.showWhen?.fieldId} data-condition-value={field.showWhen?.equals}>
+        {field.type==="radio"||field.type==="checkboxes"?<fieldset aria-describedby={ariaDescription}>
+          <legend>{field.label}{field.required?" *":""}</legend>
+          {field.options.map((option,i)=><label for={id+"-"+i}><input id={id+"-"+i} name={field.id} type={field.type==="radio"?"radio":"checkbox"} value={option.value} required={field.type==="radio"&&required(field)}/>{option.label}</label>)}
+        </fieldset>:field.type==="checkbox"?<label for={id}><input id={id} name={field.id} type="checkbox" value="yes" required={required(field)} aria-describedby={ariaDescription}/>{field.label}{field.required?" *":""}</label>:<>
+          <label for={id}>{field.label}{field.required?" *":""}</label>
+          {field.type==="textarea"?<textarea name={field.id} id={id} required={required(field)} placeholder={field.placeholder} minlength={field.min} maxlength={Math.min(field.max??5000,10000)} rows={4} aria-describedby={ariaDescription}/>:field.type==="select"?<select name={field.id} id={id} required={required(field)} aria-describedby={ariaDescription}><option value="">Select an option</option>{field.options.map(option=><option value={option.value}>{option.label}</option>)}</select>:<input id={id} name={field.id} type={typeFor(field)} required={required(field)} placeholder={field.placeholder} autocomplete={autocomplete(field)} min={field.type==="number"?field.min:undefined} max={field.type==="number"?field.max:undefined} minlength={field.type==="text"?field.min:undefined} maxlength={field.type==="text"?Math.min(field.max??500,1000):undefined} step={field.type==="number"?"any":undefined} aria-describedby={ariaDescription}/>}
+        </>}
+        {field.help&&<small id={help}>{field.help}</small>}<span id={error} data-field-error role="alert"></span>
+        </div>
+      })}
+    </div>
+    {form.requireTurnstile&&(form.turnstileSiteKey?<div class="cf-turnstile" data-sitekey={form.turnstileSiteKey} data-action="emdash_form"></div>:<p role="alert">Spam verification is temporarily unavailable. Please try again later.</p>)}
+    <button type="submit" disabled={form.requireTurnstile&&!form.turnstileSiteKey}>{form.submitLabel}</button>
+    <div aria-live="polite" data-form-status></div>
+  </form>
+  {form.requireTurnstile&&form.turnstileSiteKey&&<script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
+  </emdash-form>:<p role="status">This form is currently unavailable.</p>}
+<script>
+  class EmDashForm extends HTMLElement {
+    connectedCallback(){
+      if(this.dataset.ready)return;this.dataset.ready="true";
+      const form=this.querySelector<HTMLFormElement>("form[data-emdash-form]");
+      if(!form)return;
+      const nonce=form.querySelector<HTMLInputElement>('input[name="_submission"]');
+      if(nonce&&globalThis.crypto?.randomUUID)nonce.value=crypto.randomUUID();
+      const fields=Array.from(form.querySelectorAll<HTMLElement>("[data-field-id]"));
+      const status=form.querySelector<HTMLElement>("[data-form-status]");
+      const submit=form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      const accepted:Record<string,string[]>={};
+      const update=()=>{
+        for(const wrapper of fields){
+          const id=wrapper.dataset.fieldId!;
+          const dependency=wrapper.dataset.conditionField;
+          const visible=!dependency||(accepted[dependency]??[]).includes(wrapper.dataset.conditionValue??"");
+          wrapper.hidden=!visible;
+          const inputs=Array.from(wrapper.querySelectorAll<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>("input,textarea,select"));
+          const values:string[]=[];
+          for(const input of inputs){
+            input.disabled=!visible;
+            const check=input instanceof HTMLInputElement&&["radio","checkbox"].includes(input.type);
+            if(!check||input.type==="radio"||inputs.length===1)input.required=visible&&wrapper.dataset.required==="true";
+            if(visible&&(!check||(input as HTMLInputElement).checked)&&input.value)values.push(input.value.trim());
+          }
+          accepted[id]=values;
+        }
+      };
+      form.addEventListener("input",update);form.addEventListener("change",update);update();
+      form.addEventListener("submit",async event=>{
+        if(typeof fetch!=="function")return;
+        event.preventDefault();if(submit?.disabled)return;
+        if(submit)submit.disabled=true;if(status)status.textContent="Sending…";
+        for(const wrapper of fields){const error=wrapper.querySelector<HTMLElement>("[data-field-error]");if(error)error.textContent="";for(const input of wrapper.querySelectorAll("input,textarea,select"))input.removeAttribute("aria-invalid");}
+        let succeeded=false;
+        try{
+          const res=await fetch(form.action,{method:"POST",body:new FormData(form),headers:{Accept:"application/json","X-EmDash-Request":"1"}});
+          const body=await res.json();
+          if(body.ok===true&&res.ok){
+            succeeded=true;if(status)status.textContent=body.message||form.dataset.success||"Thank you.";
+            if(typeof body.successPath==="string"&&/^\/(?!\/)[a-zA-Z0-9/_-]*$/.test(body.successPath))window.location.assign(body.successPath);
+            else form.reset();
+          }else{
+            if(status)status.textContent=body.message||"Unable to submit. Please try again.";
+            if(body.errors&&typeof body.errors==="object")for(const wrapper of fields){const message=body.errors[wrapper.dataset.fieldId!];if(typeof message!=="string")continue;const error=wrapper.querySelector<HTMLElement>("[data-field-error]");if(error)error.textContent=message;for(const input of wrapper.querySelectorAll("input,textarea,select"))input.setAttribute("aria-invalid","true");}
+          }
+        }catch{if(status)status.textContent="We could not confirm the result. You can try again safely.";}
+        finally{
+          if(!succeeded){if(submit)submit.disabled=false;const widget=form.querySelector<HTMLElement>(".cf-turnstile");if(widget){try{(window as unknown as {turnstile?:{reset:(widget:HTMLElement)=>void}}).turnstile?.reset(widget);}catch{/* Verification may not be initialized yet. */}}}
+        }
+      });
+    }
+  }
+  if(!customElements.get("emdash-form"))customElements.define("emdash-form",EmDashForm);
+</script>
